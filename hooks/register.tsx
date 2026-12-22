@@ -1136,6 +1136,28 @@ async function whileCompacting($: EngineInterface, compact: () => Promise<Sessio
     // The fresh meters first, so the celebration shows the scene refilled.
     await refreshStats($)
     await (isDone ? celebrate($) : show($, 'idle'))
+    if (isDone) {
+      const usage = await $.session.usage().catch(() => null)
+      await awaitFreshContext($, usage?.context.tokens, SETTLE_TRIES)
+    }
+  }
+}
+
+// The engine hands over the compacted window's reading a moment after the
+// compaction ends: until then it still reports the last request's, the
+// compaction's own, made over the whole conversation (seen on 2.1.323). So
+// the context is read again until that reading is gone, every SETTLE_MS for
+// SETTLE_TRIES tries at most, and drawn once it is.
+const SETTLE_MS = 250
+const SETTLE_TRIES = 40
+
+async function awaitFreshContext($: EngineInterface, staleTokens: number | undefined, tries: number) {
+  const usage = await $.session.usage().catch(() => null)
+  const isFresh = usage !== null && (usage.context.percent === undefined || usage.context.tokens !== staleTokens)
+  if (isFresh) {
+    await refreshStats($)
+  } else if (tries > 0) {
+    $.clock.after(SETTLE_MS, () => awaitFreshContext($, staleTokens, tries - 1))
   }
 }
 

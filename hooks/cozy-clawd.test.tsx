@@ -494,6 +494,29 @@ test('after a compaction Clawd celebrates a moment, then sleeps', async ($, on) 
   await band.unmount()
 })
 
+test('the context the band shows after a compaction is the compacted one, though the engine reads it out a moment late', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  mock.env(on, SPANISH)
+  // As the engine reports it: for a moment after the compaction, still the
+  // reading of the last request, the compaction's own over the whole
+  // conversation; then no reading until the next answer, only the estimate.
+  let isFresh = false
+  on('session.usage', (_$, e) =>
+    isFresh
+      ? ({ value: { startedAt: 0, context: { window: 200_000, ...(e.breakdown ? { breakdown: { totalTokens: 20_000 } } : {}) }, rateLimits: PLAN } } as never)
+      : usageAt(90)(),
+  )
+  on('session.compact', () => ({ messages: [{ role: 'user', text: 'Summary', toolUses: [] }] }))
+
+  await $.session.compact({ trigger: 'manual', messages: [{ role: 'user', text: 'hello', toolUses: [] }] } as never)
+  const band = await $.ui.mount({ plugin: 'cozy-clawd', surface: 'desktop', component: 'AbovePrompt', props: { ...BAND, isWorking: false } })
+  expect(await metersOf(band)).toMatch(/^Contexto libre 10%/)
+  isFresh = true
+  await clock.advance(250)
+  expect(await metersOf(band)).toMatch(/^Contexto libre 90%/)
+  await band.unmount()
+})
+
 test('idle with the cache warm Clawd rests, and now and then takes up a pastime', async ($, on) => {
   mock.clock(on, { now: 1_000_000 })
   mock.env(on, SPANISH)
