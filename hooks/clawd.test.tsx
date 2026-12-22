@@ -4,7 +4,7 @@
 import { expect, mock, test, type TestBody } from 'claude-code/testing'
 
 const SITE = { scroll: { offset: 0, bodyRows: 10 }, view: {} }
-const BAND = { ...SITE, hasSurvey: false, maxRows: 10, bodyColumns: 120 }
+const BAND = { ...SITE, hasSurvey: false, isCollapsed: false, maxRows: 10, bodyColumns: 120 }
 const PANEL_PROPS = { ...SITE, title: 'Escenas', isFocused: false, bodyColumns: 40, placement: 'dock' } as const
 const SPANISH = { LANG: 'es_AR.UTF-8' }
 

@@ -1075,6 +1075,19 @@ async function redrawBand($: EngineInterface) {
   await update($, redraws, n => n + 1)
 }
 
+// The desktop band's Client (hooks/awake.ts) can fail where the band holds
+// it: the desktop gives a Client 2000 ms to answer its first render, and a
+// window that isn't painted may let that pass (seen on Desktop 18.x). The band
+// then leaves it out for AWAKE_RETRY_MS, as `ui.fault` asks, and after
+// AWAKE_MAX_FAULTS faults for the rest of the session.
+const AWAKE = 'awake'
+const AWAKE_RETRY_MS = 10 * 60_000
+const AWAKE_MAX_FAULTS = 3
+let awakeFaults = 0
+let awakeFaultAt = -Infinity
+
+const isAwakeDue = (now: number) => awakeFaults < AWAKE_MAX_FAULTS && now - awakeFaultAt >= AWAKE_RETRY_MS
+
 // How long Clawd hops for joy after a compaction.
 const CELEBRATE_MS = 2400
 
@@ -1565,8 +1578,36 @@ async function sendFrame($: EngineInterface, id: string, live: LivePicture, cell
 }
 
 export const register: Register = on => {
+  // The desktop band's Client saw the frames start again after a gap: the
+  // images drawn meanwhile, or before it, picked up where they were drawn, so
+  // the band is drawn again, its countdowns from the clock. A Client that
+  // starts after one failed does the same: while it was left out, nothing
+  // watched the frames.
+  on('ui.message', async ($, e, next) => {
+    if (e.element !== AWAKE) {
+      return next(e)
+    }
+    const kind = (e.data as { kind?: string }).kind
+    if (kind === 'resumed' || (kind === 'started' && awakeFaults > 0)) {
+      await redrawBand($)
+    }
+    return next(e)
+  })
+
+  // The Client failed: the engine draws the band again at once, and the band
+  // leaves the Client out of it (isAwakeDue).
+  on('ui.fault', async ($, e, next) => {
+    if (e.element === AWAKE) {
+      awakeFaults += 1
+      awakeFaultAt = await $.clock.now()
+    }
+    return next(e)
+  })
+
   on('session.start', async ($, e, next) => {
     detected = null
+    awakeFaults = 0
+    awakeFaultAt = -Infinity
     await loadLang($)
     await registerCommands($)
     current = { mode: await read($, mode), tool: await read($, tool) }
@@ -1875,12 +1916,25 @@ export const register: Register = on => {
       )
     }
 
-    const { Box, Button, Markdown, Svg, Text } = $.ui.resolve(e)
+    const elements = $.ui.resolve(e)
+    const { Box, Button, Markdown, Svg, Text } = elements
+    // The desktop's frame clock, watched (hooks/awake.ts); the editor and the
+    // phone have no Client. It takes no room: a Client that fails shows a line
+    // of its own where it stands, which would squeeze the label to one letter a
+    // row and push the meters out of the band.
+    const Client = 'Client' in elements && isAwakeDue(now) ? elements.Client : null
     return (
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap={2}>
         <Box flexDirection="row" alignItems="center" gap={1}>
           <Svg source={svgFor(scene)} alt={`Clawd: ${label[lang]}`} width={VIEW_W * SCALE} height={VIEW_H * 2 * SCALE} />
-          <Markdown text={`### ${label[lang]}${isOngoing ? '…' : ''}`} dimColor />
+          <Box flexShrink={0}>
+            <Markdown text={`### ${label[lang]}${isOngoing ? '…' : ''}`} dimColor />
+          </Box>
+          {Client && (
+            <Box width={0} height={0} overflow="hidden">
+              <Client key={AWAKE} module="./awake.ts" />
+            </Box>
+          )}
         </Box>
         <Box flexDirection="row" alignItems="center" gap={1}>
           {isAsking ? (

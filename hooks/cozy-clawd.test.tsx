@@ -6,7 +6,7 @@ import { METER_SCENES } from './scenes/index'
 // What a site's props carry beside its own: where it scrolls, and whose conversation it shows.
 const SITE = { scroll: { offset: 0, bodyRows: 10 }, view: {} }
 
-const BAND = { ...SITE, hasSurvey: false, maxRows: 10, bodyColumns: 120 }
+const BAND = { ...SITE, hasSurvey: false, isCollapsed: false, maxRows: 10, bodyColumns: 120 }
 
 const PANEL_PROPS = { ...SITE, title: 'Escenas', isFocused: false, bodyColumns: 40, placement: 'dock' } as const
 

@@ -8,7 +8,7 @@ import { LANGS, TEXTS } from './language'
 import { columnsOf, compile, isMeasuredShort } from './raster'
 
 const SITE = { scroll: { offset: 0, bodyRows: 10 }, view: {} }
-const BAND = { ...SITE, hasSurvey: false, maxRows: 20, bodyColumns: 160 }
+const BAND = { ...SITE, hasSurvey: false, isCollapsed: false, maxRows: 20, bodyColumns: 160 }
 const PANEL_PROPS = { ...SITE, title: 'Escenas', isFocused: false, bodyColumns: 40, placement: 'dock' } as const
 const ENGLISH = { LANG: 'en_US.UTF-8' }
 

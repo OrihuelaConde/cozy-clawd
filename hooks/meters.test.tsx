@@ -9,7 +9,7 @@ import type { Meters } from './scenes/index'
 import { countdown, COUNTDOWN_CSS, pixelText, sceneSvg } from './scenes/pixels'
 
 const SITE = { scroll: { offset: 0, bodyRows: 10 }, view: {} }
-const BAND = { ...SITE, hasSurvey: false, maxRows: 10, bodyColumns: 120 }
+const BAND = { ...SITE, hasSurvey: false, isCollapsed: false, maxRows: 10, bodyColumns: 120 }
 const SPANISH = { LANG: 'es_AR.UTF-8' }
 
 type Band = { findAll: (q: { type: 'Svg' }) => Promise<{ props: { alt?: unknown } }[]> }
@@ -149,6 +149,37 @@ test('a usage limit whose window starts over reads full again with no new answer
   await clock.advance(30 * 60_000 + 1_000)
   expect(await metersOf(band)).toMatch(/límite de 5\sh libre 100%/)
   expect(await metersOf(band)).toMatch(/semana libre 60%/)
+  await band.unmount()
+})
+
+// The desktop paints no frame while its window is hidden, and an image drawn
+// then starts its countdown only once it shows; when its frames start again
+// after a gap the band is drawn anew, the cache's minutes from the clock.
+test("when the desktop's frames start again after a gap, the band counts the cache from the clock", async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  mock.env(on, SPANISH)
+  on('session.usage', usageAt(30))
+  on('turn.step', answering)
+  await answer($)
+  const band = await desktopBand($)
+  expect(await band.find({ key: 'awake' })).toBeDefined()
+  await clock.advance(36 * 60_000)
+  await band.post({ kind: 'resumed', afterMs: 36 * 60_000 }, { in: 'awake' })
+  expect(await metersOf(band)).toMatch(/caché 24\smin/)
+  await band.unmount()
+})
+
+test('the Client starting as usual draws nothing again', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  mock.env(on, SPANISH)
+  on('session.usage', usageAt(30))
+  on('turn.step', answering)
+  await answer($)
+  const band = await desktopBand($)
+  await clock.advance(36 * 60_000)
+  await band.post({ kind: 'started' }, { in: 'awake' })
+  // The images on screen count down by themselves: no redraw restarts them.
+  expect(await metersOf(band)).toMatch(/caché 60\smin/)
   await band.unmount()
 })
 
