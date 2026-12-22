@@ -53,9 +53,12 @@ const ownClock = (on: On) => {
     }
     return wait(e.ms) as never
   })
-  // Lets what a timer started run on before the next one.
+  // Lets what a timer started run on before the next one. How many rounds that
+  // takes is the engine's: on 2.1.326 a frame's trip to the terminal takes
+  // more than 100, and one cut short lands after the clock moved on, which
+  // sets a timer more.
   const settle = async () => {
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 1000; i++) {
       await Promise.resolve()
     }
   }

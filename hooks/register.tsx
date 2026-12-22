@@ -1510,7 +1510,9 @@ function scheduleFrames($: EngineInterface, now: number) {
   frameTimer?.cancel()
   frameDueAt = due
   try {
-    frameTimer = $.clock.after(due - now, () => void paintFrames($))
+    // Nothing waits on these frames, so a call the engine refuses once it has
+    // let the mod go ends here instead of as a rejection nobody handles.
+    frameTimer = $.clock.after(due - now, () => void paintFrames($).catch(() => undefined))
   } catch {
     frameTimer = null
     frameDueAt = Infinity
@@ -1549,7 +1551,7 @@ async function paintFrames($: EngineInterface) {
     }
     live.triedAt = now
     live.sendingSince = now
-    void sendFrame($, id, live, cells, now)
+    void sendFrame($, id, live, cells, now).catch(() => undefined)
   }
   scheduleFrames($, now)
 }
